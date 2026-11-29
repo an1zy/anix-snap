@@ -1,10 +1,23 @@
-# anix-snap
+<div align="center">
 
-Красивые скриншоты кода прямо из терминала. Часть семейства ANIX.
+# ● anix-snap
+### *Скриншоты кода и git diff прямо из терминала в SVG или PNG*
 
-🇬🇧 [English](README.md) · 🇷🇺 Русский
+[![CI](https://github.com/an1zy/anix-snap/actions/workflows/tests.yml/badge.svg?style=for-the-badge)](https://github.com/an1zy/anix-snap/actions/workflows/tests.yml)
+[![Python](https://img.shields.io/badge/python-3.9%2B-18181b.svg?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-18181b.svg?style=for-the-badge)](LICENSE)
 
-![demo](assets/demo.svg)
+[English](README.md) · **Русский**
+
+<br/>
+
+<img src="assets/demo.svg" alt="anix-snap демо" width="880" />
+
+</div>
+
+---
+
+Генератор скриншотов кода и git diff прямо из терминала в SVG или PNG с автоматическим копированием в буфер обмена.
 
 ## Установка
 

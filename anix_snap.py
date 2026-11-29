@@ -114,12 +114,11 @@ def detect_ui(argv: list[str]) -> str:
     if env:
         return "ru" if env.lower().startswith("ru") else "en"
     if sys.platform == "win32":
-        try:
+        import contextlib
+        with contextlib.suppress(OSError, AttributeError):
             import ctypes
             lang_id = ctypes.windll.kernel32.GetUserDefaultUILanguage()
             return "ru" if (lang_id & 0x3FF) == 0x19 else "en"
-        except Exception:
-            pass
     loc = (locale.getlocale()[0] or os.environ.get("LANG") or "").lower()
     return "ru" if loc.startswith("ru") or "russian" in loc else "en"
 
@@ -555,6 +554,61 @@ def build_parser() -> argparse.ArgumentParser:
     return ap
 
 
+def _prepare_diff_source(o: dict) -> tuple[str, str, str, str, int, bool, set[int]]:
+    paths = o["paths"]
+    ensure_repo()
+    code = clean_diff(git_diff(o["revs"], paths, o["staged"])).expandtabs(4)
+    if not code.strip():
+        raise SnapError(tr("no_changes"))
+    one = Path(paths[0]) if len(paths) == 1 else None
+    name = one.name if one else "git diff"
+    stem = (one.stem if one else "changes") + ".diff"
+    if o["hl"]:
+        print(tr("hl_ignored"), file=sys.stderr)
+    return code, name, stem, "diff", 1, False, set()
+
+
+def _prepare_file_source(o: dict, a: argparse.Namespace) -> tuple[str, str, str, str, int, bool, set[int]]:
+    code, name = read_source(o["file"])
+    lines = code.expandtabs(4).splitlines()
+    start, end = o["start"], o["end"]
+    if start:
+        if start > len(lines):
+            raise SnapError(tr("too_short", n=len(lines)))
+        lines = lines[start - 1:end]
+    code, first, stem = "\n".join(lines), start or 1, Path(name).stem
+    if not code.strip():  # no empty black frame in the clipboard
+        if o["file"] == "-":
+            raise SnapError(tr("empty_stdin"))
+        if start:
+            raise SnapError(tr("empty_range", s=start, e=end, name=name))
+        raise SnapError(tr("empty_file", name=name))
+    lexer = pick_lexer(name, code, o["lang"])
+    numbers, hl = not a.no_lines, o["hl"]
+    if hl and not numbers:
+        print(tr("hl_ignored"), file=sys.stderr)
+        hl = set()
+    return code, name, stem, lexer, first, numbers, hl
+
+
+def _copy_output(out: Path, ext: str, scale: float) -> None:
+    try:  # copying is a bonus: a failure here only warns
+        target = out
+        if ext == ".svg":
+            png = cache_dir() / "last.png"
+            try:
+                svg_to_png(out, png, scale)
+                target = png
+            except SnapError:
+                if sys.platform not in ("win32", "darwin"):  # Linux apps can't paste image/svg+xml
+                    raise SnapError(tr("clip_need_png", hint=png_hint())) from None
+                print(tr("clip_svg"))
+        copy_to_clipboard(target)
+        print(tr("copied"))
+    except SnapError as e:
+        print(f"anix-snap: {e}", file=sys.stderr)
+
+
 def run(a: argparse.Namespace) -> None:
     o = parse_words(a.words)
     if o["mode"] == "themes":
@@ -567,37 +621,9 @@ def run(a: argparse.Namespace) -> None:
     pal = load_theme(o["theme"])
 
     if o["mode"] == "diff":
-        paths = o["paths"]
-        ensure_repo()
-        code = clean_diff(git_diff(o["revs"], paths, o["staged"])).expandtabs(4)
-        if not code.strip():
-            raise SnapError(tr("no_changes"))
-        one = Path(paths[0]) if len(paths) == 1 else None
-        name = one.name if one else "git diff"
-        stem = (one.stem if one else "changes") + ".diff"
-        if o["hl"]:
-            print(tr("hl_ignored"), file=sys.stderr)
-        lexer, first, numbers, hl = "diff", 1, False, set()
+        code, name, stem, lexer, first, numbers, hl = _prepare_diff_source(o)
     else:
-        code, name = read_source(o["file"])
-        lines = code.expandtabs(4).splitlines()
-        start, end = o["start"], o["end"]
-        if start:
-            if start > len(lines):
-                raise SnapError(tr("too_short", n=len(lines)))
-            lines = lines[start - 1:end]
-        code, first, stem = "\n".join(lines), start or 1, Path(name).stem
-        if not code.strip():  # no empty black frame in the clipboard
-            if o["file"] == "-":
-                raise SnapError(tr("empty_stdin"))
-            if start:
-                raise SnapError(tr("empty_range", s=start, e=end, name=name))
-            raise SnapError(tr("empty_file", name=name))
-        lexer = pick_lexer(name, code, o["lang"])
-        numbers, hl = not a.no_lines, o["hl"]
-        if hl and not numbers:
-            print(tr("hl_ignored"), file=sys.stderr)
-            hl = set()
+        code, name, stem, lexer, first, numbers, hl = _prepare_file_source(o, a)
 
     svg = render_svg(code, lexer, pal, title=a.title or name, first=first,
                      line_numbers=numbers, hl=hl, width=a.width)
@@ -623,21 +649,7 @@ def run(a: argparse.Namespace) -> None:
 
     if a.no_copy:
         return
-    try:  # copying is a bonus: a failure here only warns
-        target = out
-        if ext == ".svg":
-            png = cache_dir() / "last.png"
-            try:
-                svg_to_png(out, png, a.scale)
-                target = png
-            except SnapError:
-                if sys.platform not in ("win32", "darwin"):  # Linux apps can't paste image/svg+xml
-                    raise SnapError(tr("clip_need_png", hint=png_hint())) from None
-                print(tr("clip_svg"))
-        copy_to_clipboard(target)
-        print(tr("copied"))
-    except SnapError as e:
-        print(f"anix-snap: {e}", file=sys.stderr)
+    _copy_output(out, ext, a.scale)
 
 
 def main(argv: list[str] | None = None) -> None:

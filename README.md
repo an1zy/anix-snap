@@ -1,10 +1,23 @@
-# anix-snap
+<div align="center">
 
-Beautiful code screenshots right from your terminal. Part of the ANIX family.
+# ● anix-snap
+### *Terminal Code Screenshots & Diff Snapshots in SVG or PNG*
 
-🇬🇧 English · 🇷🇺 [Русский](README.ru.md)
+[![CI](https://github.com/an1zy/anix-snap/actions/workflows/tests.yml/badge.svg?style=for-the-badge)](https://github.com/an1zy/anix-snap/actions/workflows/tests.yml)
+[![Python](https://img.shields.io/badge/python-3.9%2B-18181b.svg?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-18181b.svg?style=for-the-badge)](LICENSE)
 
-![demo](assets/demo.svg)
+**English** · [Русский](README.ru.md)
+
+<br/>
+
+<img src="assets/demo.svg" alt="anix-snap demo" width="880" />
+
+</div>
+
+---
+
+Render syntax-highlighted code and git diff snapshots directly from the terminal into SVG or PNG and copy them to the clipboard.
 
 ## Install
 
